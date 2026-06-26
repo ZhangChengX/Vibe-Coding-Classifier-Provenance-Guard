@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Provenance Guard — demo</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #181b22; --panel2: #1f232c; --line: #2a2f3a;
+    --txt: #e7e9ee; --muted: #9aa3b2; --accent: #6ea8fe;
+    --ai: #ff6b6b; --human: #51cf66; --unsure: #ffd43b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--txt);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 28px 24px 8px; max-width: 1100px; margin: 0 auto; }
+  header h1 { margin: 0 0 4px; font-size: 26px; }
+  header p { margin: 0; color: var(--muted); }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 16px 24px 60px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .panel { background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 18px; }
+  .panel h2 { margin: 0 0 12px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .panel h2 .pill { font-size: 11px; font-weight: 600; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+  textarea, input { width: 100%; background: var(--panel2); color: var(--txt);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: inherit; }
+  textarea { min-height: 120px; resize: vertical; }
+  button { margin-top: 12px; background: var(--accent); color: #0a0c10; border: 0;
+    border-radius: 8px; padding: 10px 16px; font-weight: 600; cursor: pointer; }
+  button.secondary { background: var(--panel2); color: var(--txt); border: 1px solid var(--line); }
+  button:disabled { opacity: .5; cursor: default; }
+  .samples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .samples button { margin: 0; padding: 5px 10px; font-size: 12px; font-weight: 500;
+    background: var(--panel2); color: var(--muted); border: 1px solid var(--line); }
+  .result { margin-top: 14px; }
+  .label-card { border-radius: 10px; padding: 16px; border: 1px solid var(--line);
+    background: var(--panel2); }
+  .label-card.ai { border-left: 4px solid var(--ai); }
+  .label-card.human { border-left: 4px solid var(--human); }
+  .label-card.uncertain { border-left: 4px solid var(--unsure); }
+  .label-card h3 { margin: 0 0 6px; font-size: 18px; }
+  .label-card p { margin: 0; color: var(--txt); }
+  .meter { height: 8px; background: #11141a; border-radius: 999px; margin: 12px 0 4px; overflow: hidden; }
+  .meter > div { height: 100%; background: var(--accent); }
+  .signals { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .sigbox { background: #11141a; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  .sigbox .v { font-size: 22px; font-weight: 700; }
+  .sigbox .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .sigbox .r { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .kv { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; border-bottom: 1px dashed var(--line); }
+  .kv:last-child { border: 0; }
+  code, .cid { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .cid { color: var(--accent); cursor: pointer; }
+  .log-entry { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px 12px; margin-bottom: 8px; font-size: 13px; }
+  .log-entry .top { display: flex; justify-content: space-between; gap: 8px; }
+  .tag { font-size: 10px; font-weight: 700; padding: 1px 7px; border-radius: 999px; text-transform: uppercase; }
+  .tag.classification { background: #21405e; color: #9ec5ff; }
+  .tag.appeal { background: #5e3a21; color: #ffc18c; }
+  .tag.likely_ai { background: #4a1f24; color: #ff9a9a; }
+  .tag.likely_human { background: #1f4a2a; color: #9af0b0; }
+  .tag.uncertain { background: #4a431f; color: #f0e29a; }
+  .status-under_review { color: var(--unsure); font-weight: 600; }
+  .muted { color: var(--muted); }
+  .full { grid-column: 1 / -1; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: var(--panel2); border: 1px solid var(--line); padding: 10px 16px;
+    border-radius: 8px; opacity: 0; transition: opacity .25s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .endpoints { font-size: 12px; color: var(--muted); }
+  .endpoints code { color: var(--accent); }
+  .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line);
+    border-top-color: var(--accent); border-radius: 50%; animation: s .7s linear infinite; vertical-align: -2px; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  @media (max-width: 820px) { .wrap { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🛡️ Provenance Guard</h1>
+  <p>Multi-signal AI-vs-human text attribution — submit text, see the confidence-scored
+     transparency label, appeal a decision, and inspect the audit log. All live against the API.</p>
+  <p class="endpoints" style="margin-top:6px">
+    Endpoints: <code>POST /submit</code> · <code>POST /appeal</code> ·
+    <code>GET /log</code> · <code>GET /health</code> &nbsp;|&nbsp;
+    <span id="health">checking…</span>
+  </p>
+</header>
+
+<div class="wrap">
+  <!-- SUBMIT -->
+  <section class="panel">
+    <h2>1 · Classify content <span class="pill">POST /submit</span></h2>
+    <label>Try a sample</label>
+    <div class="samples" id="samples"></div>
+    <label for="text">Text</label>
+    <textarea id="text" placeholder="Paste a poem, story excerpt, or blog post…"></textarea>
+    <label for="creator">Creator ID</label>
+    <input id="creator" value="demo-writer" />
+    <button id="submitBtn" onclick="submitText()">Analyze attribution</button>
+    <div class="result" id="submitResult"></div>
+  </section>
+
+  <!-- APPEAL -->
+  <section class="panel">
+    <h2>2 · Appeal a decision <span class="pill">POST /appeal</span></h2>
+    <p class="muted" style="font-size:13px;margin:0">
+      Contesting a classification flips its status to <b>under&nbsp;review</b> and logs the
+      reasoning beside the original decision. Click any <span class="cid">content_id</span>
+      in the log to load it here.</p>
+    <label for="appealId">Content ID</label>
+    <input id="appealId" placeholder="paste or click a content_id from the log" />
+    <label for="reasoning">Creator reasoning</label>
+    <textarea id="reasoning" style="min-height:80px">I wrote this myself from personal experience. As a non-native English speaker my style may read as more formal than typical.</textarea>
+    <button id="appealBtn" onclick="submitAppeal()">Submit appeal</button>
+    <div class="result" id="appealResult"></div>
+  </section>
+
+  <!-- LOG -->
+  <section class="panel full">
+    <h2>3 · Audit log <span class="pill">GET /log</span></h2>
+    <div class="row">
+      <button class="secondary" onclick="loadLog()">Refresh log</button>
+      <span class="muted" id="logCount"></span>
+    </div>
+    <div id="logList" style="margin-top:12px"></div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SAMPLES = {
+  "Clearly AI": "In today's rapidly evolving digital landscape, it is important to note that leveraging cutting-edge technologies is essential for sustainable growth. Furthermore, organizations must prioritize a holistic approach to innovation. Additionally, by fostering a culture of collaboration, stakeholders can unlock unprecedented value. Moreover, it is crucial to recognize that data-driven decision-making serves as the cornerstone of operational excellence. In conclusion, embracing these transformative paradigms will undoubtedly position enterprises for long-term success.",
+  "Clearly human": "ok so i finally tried that new ramen place downtown and honestly? underwhelming. the broth was fine but they put WAY too much sodium in it and i was thirsty for like three hours after. my friend got the spicy version and said it was better. probably won't go back unless someone drags me there",
+  "Borderline (formal human)": "The relationship between monetary policy and asset price inflation has been extensively studied in the literature. Central banks face a fundamental tension between their mandate for price stability and the unintended consequences of prolonged low interest rates on equity and real estate valuations.",
+  "Short / ambiguous": "The sun dipped below the horizon, painting the sky in hues of amber and rose. I sat on the porch, coffee in hand, watching the neighborhood slowly go quiet."
+};
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+function renderSamples() {
+  const box = document.getElementById('samples');
+  for (const [name, txt] of Object.entries(SAMPLES)) {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.onclick = () => { document.getElementById('text').value = txt; };
+    box.appendChild(b);
+  }
+}
+
+function labelClass(variant) {
+  if (variant === 'high_confidence_ai') return 'ai';
+  if (variant === 'high_confidence_human') return 'human';
+  return 'uncertain';
+}
+
+async function submitText() {
+  const text = document.getElementById('text').value.trim();
+  const creator_id = document.getElementById('creator').value.trim();
+  const out = document.getElementById('submitResult');
+  const btn = document.getElementById('submitBtn');
+  if (!text) { toast('Enter some text first'); return; }
+  btn.disabled = true; out.innerHTML = '<span class="spin"></span> Running both signals…';
+  try {
+    const r = await fetch('/submit', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ text, creator_id })
+    });
+    const d = await r.json();
+    if (!r.ok) { out.innerHTML = `<div class="label-card uncertain"><b>Error ${r.status}:</b> ${d.error || d.message}</div>`; return; }
+    const pct = Math.round(d.confidence * 100);
+    const sm = d.signals.stylometry.metrics || {};
+    out.innerHTML = `
+      <div class="label-card ${labelClass(d.label.variant)}">
+        <h3>${d.label.headline}</h3>
+        <p>${d.label.body}</p>
+        <div class="meter"><div style="width:${pct}%"></div></div>
+        <div class="muted" style="font-size:12px">confidence ${d.confidence} · p_ai ${d.p_ai} · attribution <b>${d.attribution}</b></div>
+      </div>
+      <div class="signals">
+        <div class="sigbox">
+          <div class="k">Signal 1 · LLM (semantic)</div>
+          <div class="v">${d.signals.llm.p_ai}</div>
+          <div class="r">${d.signals.llm.rationale}</div>
+        </div>
+        <div class="sigbox">
+          <div class="k">Signal 2 · Stylometry (structural)</div>
+          <div class="v">${d.signals.stylometry.style_ai}</div>
+          <div class="r">sd ${sm.sentence_length_stdev ?? '–'} · ttr ${sm.type_token_ratio ?? '–'} · punct ${sm.punctuation_density ?? '–'}</div>
+        </div>
+      </div>
+      <div style="margin-top:10px">
+        <div class="kv"><span>content_id</span><span class="cid" onclick="useId('${d.content_id}')">${d.content_id}</span></div>
+        <div class="kv"><span>signals agree?</span><span>${d.signals_disagree ? '❌ disagree → uncertainty' : '✅ agree'}</span></div>
+        <div class="kv"><span>status</span><span>${d.status}</span></div>
+      </div>
+      <button class="secondary" style="margin-top:10px" onclick="useId('${d.content_id}')">Appeal this decision →</button>`;
+    loadLog();
+  } catch (e) {
+    out.innerHTML = `<div class="label-card uncertain"><b>Network error:</b> ${e}</div>`;
+  } finally { btn.disabled = false; }
+}
+
+function useId(id) {
+  document.getElementById('appealId').value = id;
+  document.getElementById('appealId').scrollIntoView({behavior:'smooth', block:'center'});
+  toast('Loaded ' + id.slice(0,8) + '… into the appeal form');
+}
+
+async function submitAppeal() {
+  const content_id = document.getElementById('appealId').value.trim();
+  const creator_reasoning = document.getElementById('reasoning').value.trim();
+  const out = document.getElementById('appealResult');
+  const btn = document.getElementById('appealBtn');
+  if (!content_id) { toast('Need a content_id'); return; }
+  btn.disabled = true; out.innerHTML = '<span class="spin"></span> Filing appeal…';
+  try {
+    const r = await fetch('/appeal', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ content_id, creator_reasoning })
+    });
+    const d = await r.json();
+    if (!r.ok) { out.innerHTML = `<div class="label-card uncertain"><b>Error ${r.status}:</b> ${d.error || d.message}</div>`; return; }
+    out.innerHTML = `
+      <div class="label-card uncertain">
+        <h3>📨 Appeal received</h3>
+        <p>${d.message}</p>
+        <div class="muted" style="font-size:12px;margin-top:8px">
+          status → <span class="status-under_review">${d.status}</span> ·
+          original: ${d.original_decision.attribution} (${d.original_decision.confidence})</div>
+      </div>`;
+    loadLog();
+  } catch (e) {
+    out.innerHTML = `<div class="label-card uncertain"><b>Network error:</b> ${e}</div>`;
+  } finally { btn.disabled = false; }
+}
+
+async function loadLog() {
+  const list = document.getElementById('logList');
+  try {
+    const r = await fetch('/log?limit=30');
+    const d = await r.json();
+    document.getElementById('logCount').textContent = d.entries.length + ' entries (newest first)';
+    if (!d.entries.length) { list.innerHTML = '<p class="muted">No entries yet — classify something above.</p>'; return; }
+    list.innerHTML = d.entries.map(e => `
+      <div class="log-entry">
+        <div class="top">
+          <span>
+            <span class="tag ${e.entry_type}">${e.entry_type}</span>
+            ${e.attribution ? `<span class="tag ${e.attribution}">${e.attribution}</span>` : ''}
+            <span class="cid" onclick="useId('${e.content_id}')">${e.content_id.slice(0,8)}…</span>
+          </span>
+          <span class="muted">${e.timestamp}</span>
+        </div>
+        <div class="row" style="margin-top:6px;font-size:12px" class="muted">
+          <span class="muted">creator <b>${e.creator_id || '–'}</b></span>
+          <span class="muted">confidence <b>${e.confidence ?? '–'}</b></span>
+          <span class="muted">llm <b>${e.llm_score ?? '–'}</b></span>
+          <span class="muted">stylometry <b>${e.stylometry_score ?? '–'}</b></span>
+          <span>status <b class="${e.status === 'under_review' ? 'status-under_review' : 'muted'}">${e.status}</b></span>
+        </div>
+        ${e.appeal_reasoning ? `<div class="muted" style="margin-top:6px;font-size:12px">💬 “${e.appeal_reasoning}”</div>` : ''}
+      </div>`).join('');
+  } catch (e) {
+    list.innerHTML = `<p class="muted">Could not load log: ${e}</p>`;
+  }
+}
+
+async function checkHealth() {
+  try {
+    const r = await fetch('/health'); const d = await r.json();
+    document.getElementById('health').innerHTML = d.status === 'ok'
+      ? `<span style="color:var(--human)">● online</span>${d.groq_configured ? '' : ' (LLM key missing — neutral fallback)'}`
+      : '<span style="color:var(--ai)">● error</span>';
+  } catch { document.getElementById('health').innerHTML = '<span style="color:var(--ai)">● offline</span>'; }
+}
+
+renderSamples();
+checkHealth();
+loadLog();
+</script>
+</body>
+</html>

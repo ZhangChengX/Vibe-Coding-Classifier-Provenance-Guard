@@ -205,6 +205,8 @@ In this project, you'll build Provenance Guard: a backend system that any creati
 
 - Complete audit log: Verify that your log now captures everything required: timestamp, content ID, attribution result, confidence score, both individual signal scores, and whether an appeal has been filed. Check that the format is structured — JSON or a formatted log file, not unformatted console output. Generate at least 3 entries so you have something to document in your README.
 
+- Build a home page `@app.route("/")` in app.py to demonstrate all the features and functions you have completed.
+
 - Checkpoint
     All four production features are working: the transparency label varies by confidence level, appeals can be submitted and are reflected in the audit log, rate limiting triggers when the limit is exceeded, and the audit log has at least 3 structured entries covering submissions and at least one appeal. All of these work end-to-end without workarounds.
 
@@ -224,10 +226,8 @@ In this project, you'll build Provenance Guard: a backend system that any creati
 
 - Add the AI usage section. Describe at least 2 specific instances: what does the AI did, what it produced, and what you revised or overrode.
 
-- Record a short portfolio walkthrough (a couple of minutes) of your project. Briefly show your system working end-to-end and talk through a few of your design decisions. Keep it short and unpolished — it's a great portfolio piece and good practice explaining your work to others. The detailed evidence (audit-log sample, rate-limit behavior, label variants, appeal handling) lives in your README; the walkthrough is just you giving a quick tour.
-
 - Checkpoint
-    README covers all required sections with substantive explanations of design decisions, not just feature descriptions. All three transparency label variants are written out. You've recorded a short portfolio walkthrough giving a quick tour of your system.
+    README covers all required sections with substantive explanations of design decisions, not just feature descriptions. All three transparency label variants are written out.
 
 
 # Evaluation and Grading Guide
